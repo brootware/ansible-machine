@@ -58,3 +58,11 @@ Host pwncollege
   HostName dojo.pwn.college
   IdentityFile ~/.ssh/id_ed25519
   User hacker
+
+##################################################################
+# overthewire wechall ctf score config link                      #
+##################################################################
+
+Host *.labs.overthewire.org
+  SendEnv WECHALLTOKEN
+  SendEnv WECHALLUSER
