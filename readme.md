@@ -59,7 +59,8 @@ graph TD
 | :--- | :--- | :--- |
 | **Ubuntu / Debian / Linux Mint** | Full system provisioning (Base + Workstation or Base + Server) | `bootstrap.sh`, `ansible-pull`, or `ansible-playbook` |
 | **macOS (Darwin)** | Dotfiles, Zsh configuration & plugins, Vim bundles, newsyslog | `bootstrap.sh -m` or `ansible-pull --tags mac` |
-| **Windows 10/11** | Modular PowerShell profile, custom aliases, utilities, prompt | `bootstrap.ps1` or `roles/base/tasks/software/windows_dotfiles.yml` |
+| **Windows 10/11** | Modular PowerShell profile, Chocolatey baseline, RDP/SSH, AD join | `bootstrap.ps1` or `playbooks/baseline_windows.yml` |
+| **Proxmox Hypervisors** | Root SSH key deployment, sshd hardening, rolling patching | `playbooks/baseline_proxmox.yml`, `playbooks/patch.yml` |
 | **Proxmox VMs / Guests** | Headless server packages, QEMU Guest Agent, SPICE VDagent | `ansible-pull` or `ansible-playbook` |
 
 ---
@@ -68,23 +69,34 @@ graph TD
 
 ```text
 ansible-machine/
-├── ansible.cfg              # Default Ansible configuration (inventory, logging, pipelining)
-├── hosts.yml                # Inventory defining host groups and host variables
-├── local.yml                # Main playbook entry point orchestrating roles and plays
-├── bootstrap.sh             # Interactive / automated Bash bootstrap script (Linux & macOS)
-├── bootstrap.ps1            # Standalone PowerShell bootstrap script (Windows)
-├── agent.json               # Agent workspace metadata
+├── ansible.cfg                  # Default Ansible configuration (inventory, roles_path, logging, pipelining)
+├── hosts.yml                    # Single unified inventory (ansible-pull + Semaphore push)
+├── local.yml                    # Main playbook entry point for managed Linux/macOS machines
+├── bootstrap.sh                 # Interactive / automated Bash bootstrap script (Linux & macOS)
+├── bootstrap.ps1                # Standalone PowerShell bootstrap script (Windows)
+├── agent.json                   # Agent workspace metadata
 ├── collections/
-│   └── requirements.yml     # Galaxy dependencies (ansible.posix, community.general)
+│   ├── chocolatey-chocolatey-1.6.0.tar.gz
+│   └── requirements.yml         # Galaxy/git collection dependencies (Linux + Windows + AD)
 ├── group_vars/
-│   └── all.yml              # Global variables (Telegram bot tokens, Healthchecks UUIDs)
+│   ├── all.yml                  # Global variables (DNS, Telegram, Healthchecks.io)
+│   ├── server.yml               # Server group defaults (branch, cron minute)
+│   ├── proxmox_hosts.yml        # Proxmox hypervisor variables
+│   └── windows/                 # Windows connection, AD settings, and vaulted bind password
 ├── playbooks/
+│   ├── baseline_proxmox.yml     # Proxmox hypervisor baseline (SSH keys & sshd)
+│   ├── baseline_windows.yml     # Windows VM baseline (dotfiles, Chocolatey, RDP, SSH, AD join)
+│   ├── patch.yml                # Fleet patching (Linux, Windows, rolling Proxmox hosts)
+│   ├── shutdown.yml             # Graceful machine poweroff
 │   ├── send_completion_alert.yml  # Telegram & Healthchecks.io success notifications
 │   └── send_failure_alert.yml     # Telegram failure notifications with task details
 └── roles/
-    ├── base/                # Core system settings, users, dotfiles, base packages
-    ├── workstation/         # GUI applications, desktop environments, gaming, streaming
-    └── server/              # Server management, virtualization agents, unattended upgrades
+    ├── base/                    # Core Linux/macOS settings, users, dotfiles, base packages
+    ├── workstation/             # GUI applications, desktop environments, gaming, XRDP, idle shutdown
+    ├── server/                  # Server management, virtualization guest agents, unattended upgrades
+    ├── proxmox/                 # Proxmox hypervisor SSH keys & sshd hardening
+    ├── windows/                 # Windows PowerShell dotfiles, Chocolatey, RDP/SSH, AD domain join
+    └── patch/                   # Unified Linux (apt/snap/flatpak + reboot/healthcheck) & Windows patching
 ```
 
 ---

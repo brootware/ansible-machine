@@ -7,3 +7,5 @@ snaps: []
 target_username: "brootware"
 target_group: "brootware"
 target_user_home: "/home/brootware"
+idle_shutdown_enabled: false
+idle_shutdown_timeout: "5h"

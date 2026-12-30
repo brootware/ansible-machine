@@ -18,6 +18,11 @@
     name: xrdp
     state: restarted
 
+- name: Restart systemd-logind
+  ansible.builtin.systemd:
+    name: systemd-logind
+    state: restarted
+
 - name: update_xdg
   tags: users,config,xdg
   become_user: "{{ target_username }}"

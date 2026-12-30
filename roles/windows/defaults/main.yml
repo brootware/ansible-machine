@@ -1,0 +1,13 @@
+---
+# defaults file for roles/windows
+win_core_packages:
+  - sudo
+  - git
+  - qemu-guest-agent
+  - spice-agent
+
+win_powershell_config_files:
+  - aliases.ps1
+  - env.ps1
+  - functions.ps1
+  - prompt.ps1

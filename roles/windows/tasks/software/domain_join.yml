@@ -1,0 +1,40 @@
+---
+- name: Set hostname
+  tags: hostname
+  ansible.windows.win_hostname:
+    name: "{{ inventory_hostname | replace('.' + ad_domain, '') }}"
+  register: hostname_update
+
+- name: Reboot if required
+  tags: hostname
+  ansible.windows.win_reboot:
+    reboot_timeout: 120
+  when: hostname_update.reboot_required
+
+- name: Get first NIC
+  tags: dns
+  ansible.builtin.set_fact:
+    primary_ethernet_adapter: "{{ ansible_interfaces[0]['connection_name'] }}"
+
+- name: Set DNS
+  tags: dns
+  ansible.windows.win_dns_client:
+    adapter_names: "{{ primary_ethernet_adapter }}"
+    dns_servers: "{{ dns_servers }}"
+
+- name: Join domain
+  tags: domain
+  microsoft.ad.membership:
+    dns_domain_name: "{{ ad_domain }}"
+    domain_admin_user: "{{ ad_bind_username }}"
+    domain_admin_password: "{{ ad_bind_password }}"
+    state: domain
+    reboot: true
+
+- name: Add admins
+  tags: admin,domain
+  ansible.windows.win_group_membership:
+    name: Administrators
+    members: "{{ administrators }}"
+    state: present
+  ignore_errors: true

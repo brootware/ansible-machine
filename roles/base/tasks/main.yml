@@ -15,9 +15,6 @@
     tags: mac,onlydotfiles
   - ansible.builtin.include_tasks: software/zsh_plugin.yml
     tags: mac,onlydotfiles
-  - ansible.builtin.include_tasks: software/windows_dotfiles.yml
-    tags: windows,powershell
-    when: ansible_facts.distribution in ["Windows"]
 
   # install software
   - ansible.builtin.import_tasks: software/repositories.yml

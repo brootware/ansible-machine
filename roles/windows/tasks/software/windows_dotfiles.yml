@@ -1,3 +1,4 @@
+---
 - name: windows dotfiles | Ensure PowerShell directory structure exists
   tags: windows,powershell
   ansible.windows.win_file:
@@ -7,13 +8,13 @@
 - name: windows dotfiles | Copy modular dotfiles to config directory
   tags: windows,powershell
   ansible.windows.win_copy:
-    src: '{{ item }}'
-    dest: '{{ ansible_env.USERPROFILE }}\Documents\PowerShell\config\{{ item | basename }}'
-  loop: "{{ query('fileglob', 'files/config/*.ps1') }}"
+    src: "{{ item }}"
+    dest: '{{ ansible_env.USERPROFILE }}\Documents\PowerShell\config\{{ item }}'
+  loop: "{{ win_powershell_config_files }}"
 
 - name: windows dotfiles | Deploy the main PowerShell Profile
   tags: windows,powershell
   ansible.windows.win_copy:
-    src: files/windows/Microsoft.PowerShell_profile.ps1
+    src: Microsoft.Powershell_profile.ps1
     dest: '{{ ansible_env.USERPROFILE }}\Documents\PowerShell\Microsoft.PowerShell_profile.ps1'
     force: true

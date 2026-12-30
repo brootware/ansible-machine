@@ -39,6 +39,10 @@ jobs:
       - name: Ansible Playbook Syntax Check
         run: |
           ansible-playbook -i hosts.yml local.yml --syntax-check
+          ansible-playbook -i hosts.yml playbooks/patch.yml --syntax-check
+          ansible-playbook -i hosts.yml playbooks/baseline_proxmox.yml --syntax-check
+          ansible-playbook -i hosts.yml playbooks/baseline_windows.yml --syntax-check
+          ansible-playbook -i hosts.yml playbooks/shutdown.yml --syntax-check
 
   powershell-lint:
     name: PSScriptAnalyzer (PowerShell)

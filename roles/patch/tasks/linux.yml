@@ -1,0 +1,148 @@
+---
+- name: Test for available disk space
+  ansible.builtin.include_tasks:
+    file: space.yml
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Get list of upgradable packages
+  ansible.builtin.command: apt list --upgradable
+  register: upgradable_packages
+  changed_when: false
+
+- name: Upgrade all installed packages
+  ansible.builtin.apt:
+    upgrade: dist
+    allow_unauthenticated: true
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Auto remove unused packages
+  ansible.builtin.apt:
+    autoremove: true
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Update Snap packages on Ubuntu (ignore if snap is absent)
+  ansible.builtin.command: snap refresh
+  when: ansible_facts['distribution'] == "Ubuntu"
+  changed_when: false
+  ignore_errors: true
+
+- name: Update Flatpak packages on Linux Mint (ignore if flatpak is absent)
+  ansible.builtin.command: flatpak update -y
+  when: ansible_facts['distribution'] == "Linux Mint"
+  changed_when: false
+  ignore_errors: true
+
+- name: Display updated packages
+  ansible.builtin.debug:
+    msg: "{{ upgradable_packages.stdout_lines }}"
+  when:
+    - upgradable_packages is defined
+
+- name: Check for presence of reboot status file
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_status_file
+
+- name: Check for LUKS encryption
+  ansible.builtin.command: lsblk -o TYPE
+  register: lsblk_output
+  failed_when: false
+  changed_when: false
+
+- name: Check if running kernel matches latest installed kernel
+  ansible.builtin.shell: |
+    set -o pipefail
+    running_kernel=$(uname -r)
+    latest_kernel=$(ls -t /boot/vmlinuz-* 2>/dev/null | head -n1 | sed 's|/boot/vmlinuz-||')
+    if [ -n "$latest_kernel" ] && [ "$running_kernel" != "$latest_kernel" ]; then
+      echo "reboot-needed"
+    fi
+  args:
+    executable: /bin/bash
+  register: kernel_check
+  changed_when: false
+  when: ansible_facts['virtualization_type'] | default('') != 'lxc'
+
+- name: Determine host type and reboot requirements
+  ansible.builtin.set_fact:
+    is_proxmox_host: "{{ (proxmox_host | default(false) | bool) or (inventory_hostname in (groups['proxmox_hosts'] | default([]))) }}"
+    is_auto_rebootable_guest: >-
+      {{
+        (ansible_facts['virtualization_role'] | default('') == 'guest')
+        and (ansible_facts['virtualization_type'] | default('') != 'lxc')
+        and (ansible_connection != 'local')
+        and ('crypt' not in (lsblk_output.stdout | default('')))
+        and not (proxmox_host | default(false) | bool)
+        and (inventory_hostname not in (groups['proxmox_hosts'] | default([])))
+        and (inventory_hostname not in (groups['workstation'] | default([])))
+      }}
+    reboot_needed: >-
+      {{
+        (reboot_status_file.stat.exists | default(false))
+        or ('reboot-needed' in (kernel_check.stdout | default('')))
+      }}
+
+- name: Set manual reboot needed fact and host status line
+  ansible.builtin.set_fact:
+    manual_reboot_needed: "{{ (reboot_needed | bool) and not (is_auto_rebootable_guest | bool) }}"
+    host_label: "{{ 'Proxmox host' if (is_proxmox_host | bool) else (ansible_facts['distribution'] ~ ' host') }}"
+    healthcheck_host_line: >-
+      - {{ inventory_hostname }} ({{ 'Proxmox host' if (is_proxmox_host | bool) else (ansible_facts['distribution'] ~ ' host') }}):
+      {{
+        ('MANUAL REBOOT REQUIRED' ~ (' (LUKS encrypted)' if ('crypt' in (lsblk_output.stdout | default(''))) else ''))
+        if ((reboot_needed | bool) and not (is_auto_rebootable_guest | bool))
+        else ('OK (Automatically rebooted guest VM)' if ((is_auto_rebootable_guest | bool) and (reboot_needed | bool)) else 'OK (No reboot required)')
+      }}
+
+- name: Prompt that a manual reboot is required for physical/local host
+  ansible.builtin.debug:
+    msg: "A manual reboot is required for {{ host_label }} ({{ inventory_hostname }})."
+  when: manual_reboot_needed | bool
+
+- name: Reboot the machine if it is an auto-rebootable guest VM
+  ansible.builtin.reboot:
+    msg: "Rebooting the machine as updates have been applied."
+    reboot_timeout: 600
+  when:
+    - is_auto_rebootable_guest | bool
+    - reboot_needed | bool
+
+- name: Notify Healthchecks.io with summary of patched hosts
+  vars:
+    any_manual_reboot_needed: >-
+      {{
+        ansible_play_hosts_all
+        | map('extract', hostvars, 'manual_reboot_needed')
+        | select('defined')
+        | map('bool')
+        | select('equalto', true)
+        | list
+        | length > 0
+      }}
+    patched_hosts_summary: >-
+      {{
+        ansible_play_hosts_all
+        | map('extract', hostvars, 'healthcheck_host_line')
+        | select('defined')
+        | join('\n')
+      }}
+  ansible.builtin.uri:
+    url: "https://hc-ping.com/{{ healthcheck_uuid }}{{ '/fail' if (any_manual_reboot_needed | bool) else '' }}"
+    method: POST
+    body: |
+      Patching completed ({{ 'MANUAL REBOOT REQUIRED' if (any_manual_reboot_needed | bool) else 'ALL OK' }}):
+      {{ patched_hosts_summary }}
+    headers:
+      Content-Type: "text/plain"
+  run_once: true
+  changed_when: false
+  ignore_errors: true
+  when:
+    - healthcheck_uuid is defined
+    - healthcheck_uuid != "<uuid_here>"
+    - healthcheck_uuid | length > 0
+    - (ansible_play_hosts | last) in ansible_play_batch

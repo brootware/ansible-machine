@@ -1,0 +1,28 @@
+---
+- name: Check disk space available
+  ansible.builtin.shell: df -h / | awk 'NR==2 {print $5}'
+  register: disk_usage
+  changed_when: false
+
+- name: Convert disk usage percentage to int and show
+  ansible.builtin.debug:
+    msg: "{{ disk_usage.stdout[:-1] | int }}"
+
+- name: Check if disk space is below threshold
+  ansible.builtin.assert:
+    that:
+      - disk_usage.stdout[:-1] | int < (patch_max_disk_usage_pct | int)
+  register: spacecheck
+  changed_when: false
+  failed_when: false
+
+- name: Show the space check output
+  ansible.builtin.debug:
+    var: spacecheck
+    verbosity: 1
+
+- name: Fail if root storage is nearly filled
+  ansible.builtin.fail:
+    msg: "Disk space on {{ inventory_hostname }} is at or above {{ patch_max_disk_usage_pct }}%! Please allocate more storage."
+  when:
+    - spacecheck.failed | default(false)

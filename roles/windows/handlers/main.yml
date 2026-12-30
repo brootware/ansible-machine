@@ -1,0 +1,7 @@
+---
+# handlers file for roles/windows
+- name: Restart windows sshd
+  ansible.windows.win_service:
+    name: sshd
+    state: restarted
+    start_mode: auto

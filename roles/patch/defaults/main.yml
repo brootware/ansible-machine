@@ -1,0 +1,10 @@
+---
+# defaults file for roles/patch
+patch_max_disk_usage_pct: 95
+
+patch_update_categories:
+  - CriticalUpdates
+  - SecurityUpdates
+  - UpdateRollups
+  - Updates
+  - DefinitionUpdates

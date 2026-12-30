@@ -1,0 +1,29 @@
+---
+- name: Patch Linux Systems (excluding Proxmox hypervisors)
+  hosts: linux:!proxmox_hosts
+  become: true
+  become_user: root
+  gather_facts: true
+  roles:
+    - role: patch
+      when: ansible_facts['os_family'] == 'Debian'
+
+- name: Patch Windows Systems
+  hosts: windows
+  become: true
+  become_method: runas
+  become_user: SYSTEM
+  gather_facts: true
+  roles:
+    - role: patch
+      when: ansible_facts['os_family'] == 'Windows'
+
+- name: Patch Proxmox Hypervisor Hosts (rolling, one at a time)
+  hosts: proxmox_hosts
+  serial: 1
+  become: true
+  become_user: root
+  gather_facts: true
+  roles:
+    - role: patch
+      when: ansible_facts['os_family'] == 'Debian'

@@ -1,0 +1,3 @@
+---
+# defaults file for roles/proxmox
+deploy_user: "root"

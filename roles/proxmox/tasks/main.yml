@@ -1,0 +1,31 @@
+---
+# tasks file for roles/proxmox
+- name: Install public keys
+  tags: ssh,ssh-keys,proxmox
+  ansible.posix.authorized_key:
+    user: "{{ deploy_user }}"
+    state: present
+    key: "{{ lookup('file', item) }}"
+  loop:
+    - "{{ role_path }}/../base/files/users/brootware/ssh/brootware_id_ed25519.pub"
+    - "{{ role_path }}/../base/files/users/brootware/ssh/brootware_id_rsa.pub"
+
+- name: Ensure PermitRootLogin is set to prohibit-password
+  tags: ssh,sshd,proxmox
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^PermitRootLogin'
+    line: 'PermitRootLogin prohibit-password'
+    state: present
+    validate: 'sshd -t %s'
+  notify: Restart sshd
+
+- name: Ensure PasswordAuthentication is set to no
+  tags: ssh,sshd,proxmox
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+    state: present
+    validate: 'sshd -t %s'
+  notify: Restart sshd

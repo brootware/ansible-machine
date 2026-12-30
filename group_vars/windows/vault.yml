@@ -1,0 +1,4 @@
+---
+vault_ad_bind_password: !vault |
+  $ANSIBLE_VAULT;1.1;AES256
+  33323364383235663934656537

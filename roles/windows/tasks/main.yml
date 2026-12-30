@@ -1,0 +1,120 @@
+---
+# tasks file for roles/windows
+- name: Deploy Windows PowerShell dotfiles
+  ansible.builtin.include_tasks: software/windows_dotfiles.yml
+  tags: windows,powershell
+
+- name: Install core Windows packages using Chocolatey
+  tags: windows,packages
+  chocolatey.chocolatey.win_chocolatey:
+    name: "{{ win_core_packages }}"
+    state: present
+
+- name: Enable and start QEMU Guest Agent (qemu-ga)
+  tags: windows,services
+  ansible.windows.win_service:
+    name: qemu-ga
+    start_mode: auto
+    state: started
+
+- name: Enable and start SPICE Agent (vdservice)
+  tags: windows,services
+  ansible.windows.win_service:
+    name: vdservice
+    start_mode: auto
+    state: started
+
+- name: Ensure the sshd_config file exists
+  tags: windows,ssh
+  ansible.windows.win_stat:
+    path: 'C:\ProgramData\ssh\sshd_config'
+  register: file_check
+
+- name: Enable SyslogFacility and LogLevel after #LogLevel INFO
+  tags: windows,ssh
+  community.windows.win_lineinfile:
+    path: 'C:\ProgramData\ssh\sshd_config'
+    line: "{{ item }}"
+    insertafter: '#LogLevel INFO'
+  loop:
+    - 'SyslogFacility LOCAL0'
+    - 'LogLevel INFO'
+  when: file_check.stat.exists
+  notify: Restart windows sshd
+
+- name: Ensure Windows SSH service is started and set to auto
+  tags: windows,ssh,services
+  ansible.windows.win_service:
+    name: sshd
+    state: started
+    start_mode: auto
+
+- name: Configure profiles for OpenSSH Firewall rule
+  tags: windows,ssh,firewall
+  community.windows.win_firewall_rule:
+    name: OpenSSH-Server-In-TCP
+    profiles:
+      - domain
+      - public
+      - private
+    state: present
+
+- name: Allow Remote Desktop through the firewall
+  tags: windows,rdp,firewall
+  community.windows.win_firewall_rule:
+    name: "Allow RDP - created by ansible"
+    localport: 3389
+    action: allow
+    direction: in
+    protocol: tcp
+    profiles:
+      - domain
+      - public
+      - private
+    state: present
+
+- name: Enable RDP
+  tags: windows,rdp
+  ansible.windows.win_regedit:
+    path: HKLM:\System\CurrentControlSet\Control\Terminal Server
+    name: fDenyTSConnections
+    data: "0x0"
+    type: dword
+    state: present
+
+- name: Enable RDP service
+  tags: windows,rdp,services
+  ansible.windows.win_service:
+    name: TermService
+    state: started
+    start_mode: auto
+
+- name: Require Network Level Authentication (NLA) for security
+  tags: windows,rdp
+  ansible.windows.win_regedit:
+    path: HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp
+    name: UserAuthentication
+    data: 1
+    type: dword
+
+- name: Check AD Domain Services role
+  tags: windows,domain
+  ansible.windows.win_shell: |
+    $services = 'NTDS', 'NetLogon'
+    $dc_services = ForEach ($service in $services) {
+      (Get-Service $service -ErrorAction SilentlyContinue).Status
+    }
+    if ($dc_services -contains "Running") {
+      Write-Host "IS_DC"
+    } else {
+      Write-Host "NOT_DC"
+    }
+  register: dc_status
+  changed_when: false
+  ignore_errors: true
+
+- name: Domain join if the machine is not a domain controller
+  tags: windows,domain
+  ansible.builtin.include_tasks:
+    file: software/domain_join.yml
+  when: "'NOT_DC' in (dc_status.stdout | default(''))"

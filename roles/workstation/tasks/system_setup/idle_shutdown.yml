@@ -1,0 +1,18 @@
+---
+- name: idle shutdown | ensure logind.conf.d directory exists
+  tags: idle_shutdown,power,system
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    mode: "0755"
+
+- name: idle shutdown | configure systemd-logind idle poweroff policy
+  tags: idle_shutdown,power,system
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/99-idle-shutdown.conf
+    mode: "0644"
+    content: |
+      [Login]
+      IdleAction=poweroff
+      IdleActionSec={{ idle_shutdown_timeout | default('5h') }}
+  notify: Restart systemd-logind

@@ -13,6 +13,8 @@
 
     ## system setup
     - ansible.builtin.import_tasks: system_setup/scripts.yml
+    - ansible.builtin.include_tasks: system_setup/idle_shutdown.yml
+      when: idle_shutdown_enabled | default(false) | bool
 
     ## install software
     - ansible.builtin.import_tasks: software/brave_browser.yml

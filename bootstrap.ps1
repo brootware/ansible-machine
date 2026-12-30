@@ -16,8 +16,8 @@ $RepoName = "ansible-machine"
 $Branch = "main"
 $BaseUrl = "https://raw.githubusercontent.com/$RepoOwner/$RepoName/$Branch"
 
-$ProfileSourceUrl = "$BaseUrl/roles/base/files/windows/Microsoft.Powershell_profile.ps1"
-$ModularConfigBaseUrl = "$BaseUrl/roles/base/files/windows"
+$ProfileSourceUrl = "$BaseUrl/roles/windows/files/Microsoft.Powershell_profile.ps1"
+$ModularConfigBaseUrl = "$BaseUrl/roles/windows/files"
 
 $DocumentsPath = [Environment]::GetFolderPath('MyDocuments')
 $PSConfigPath = Join-Path -Path $DocumentsPath -ChildPath "WindowsPowerShell\config"

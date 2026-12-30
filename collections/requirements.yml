@@ -6,3 +6,14 @@ collections:
   - name: https://github.com/ansible-collections/community.general.git
     type: git
     version: "12.1.0"
+  - name: https://github.com/ansible-collections/ansible.windows.git
+    type: git
+    version: "3.10.0"
+  - name: https://github.com/ansible-collections/community.windows.git
+    type: git
+    version: "3.3.0"
+  - name: collections/chocolatey-chocolatey-1.6.0.tar.gz
+    type: file
+  - name: https://github.com/ansible-collections/microsoft.ad.git
+    type: git
+    version: main

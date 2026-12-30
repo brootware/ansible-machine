@@ -1,0 +1,10 @@
+---
+- name: Apply baseline to Windows hosts
+  hosts: windows
+  become: true
+  become_method: runas
+  become_user: SYSTEM
+  gather_facts: true
+  roles:
+    - role: windows
+      when: ansible_facts['os_family'] == 'Windows'

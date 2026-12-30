@@ -1,0 +1,11 @@
+---
+ansible_shell_type: cmd
+ansible_connection: ssh
+
+ad_domain: bruteware.cc
+ad_bind_username: "ansible-bind@{{ ad_domain | upper }}"
+ad_bind_password: "{{ vault_ad_bind_password | default('') }}"
+local_admin_account: Administrator
+administrators:
+  - "{{ local_admin_account }}"
+  - "engineering@{{ ad_domain }}"

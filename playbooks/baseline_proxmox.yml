@@ -1,0 +1,9 @@
+---
+- name: Apply baseline to Proxmox hypervisor hosts
+  hosts: proxmox_hosts
+  become: true
+  become_user: root
+  gather_facts: true
+  roles:
+    - role: proxmox
+      when: ansible_facts['os_family'] == 'Debian'

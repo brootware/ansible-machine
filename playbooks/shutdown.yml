@@ -1,0 +1,29 @@
+---
+- name: Gracefully shutdown target machine
+  hosts: all
+  become: true
+  tasks:
+    - name: Signal running desktop clients to exit cleanly
+      ansible.builtin.command: killall -s SIGTERM steam
+      failed_when: false
+      changed_when: false
+
+    - name: Allow processes time to sync and exit
+      ansible.builtin.pause:
+        seconds: 5
+
+    - name: Issue system poweroff ignoring block inhibitors
+      ansible.builtin.command: systemctl poweroff -i
+      async: 1
+      poll: 0
+      ignore_errors: true
+      changed_when: false
+
+    - name: Wait for host to power off completely
+      ansible.builtin.wait_for:
+        host: "{{ inventory_hostname }}"
+        port: 22
+        state: stopped
+        delay: 5
+        timeout: 90
+      delegate_to: localhost
