@@ -2,7 +2,7 @@
   tags: goodegg,sudo,users
   ansible.builtin.user:
     name: goodegg
-    group: brootware
+    group: "{{ target_group | default(target_username | default('brootware')) }}"
     groups: adm,ansible,{{ sudo_group }}
     state: present
     comment: "goodegg "

@@ -21,6 +21,3 @@ tesseract_package: tesseract-ocr
 tesseract_lang_package: tesseract-ocr-eng
 vim_package: vim-nox
 neofetch_package: "{{ 'fastfetch' if (lookup('ansible.builtin.pipe', 'apt-cache show fastfetch >/dev/null 2>&1 && echo found', errors='ignore')) else 'neofetch' }}"
-target_username: brootware
-target_user_home: /home/brootware
-target_group: brootware

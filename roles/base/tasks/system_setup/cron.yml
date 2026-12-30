@@ -17,7 +17,7 @@
   tags: cron
   ansible.builtin.cron:
     name: "ansible provision"
-    user: brootware
+    user: "{{ target_username | default('brootware') }}"
     hour: "{{ ansible_cron_hour | default('*') }}"
     minute: "{{ ansible_cron_minute | default('*/30') }}"
     job: "/usr/local/bin/provision > /dev/null"
@@ -26,6 +26,6 @@
   tags: cron
   ansible.builtin.cron:
     name: "ansible refresh at boot"
-    user: brootware
+    user: "{{ target_username | default('brootware') }}"
     special_time: reboot
-    job: "/bin/rm -rf /home/brootware/.ansible"
+    job: "/bin/rm -rf {{ target_user_home | default('/home/' ~ (target_username | default('brootware'))) }}/.ansible"

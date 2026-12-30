@@ -1,8 +1,8 @@
 ---
 # defaults file for roles/base
 target_username: "brootware"
-target_group: "brootware"
-target_user_home: "/home/brootware"
+target_group: "{{ target_username }}"
+target_user_home: "/home/{{ target_username }}"
 sudo_group: "sudo"
 swappiness_value: 5
 ansible_cron_hour: "*"

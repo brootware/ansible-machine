@@ -33,13 +33,13 @@
 - name: gnome_tracker_clean_cache
   tags: gnome,tracker
   ansible.builtin.file:
-    path: /home/brootware/.cache/tracker
+    path: "{{ target_user_home | default('/home/' ~ (target_username | default('brootware'))) }}/.cache/tracker"
     state: absent
 
 - name: gnome_tracker_clean_local_cache
   tags: gnome,tracker
   ansible.builtin.file:
-    path: /home/brootware/.local/share/tracker
+    path: "{{ target_user_home | default('/home/' ~ (target_username | default('brootware'))) }}/.local/share/tracker"
     state: absent
 
 - name: enable_gnome_extensions

@@ -5,7 +5,7 @@ mate: false
 cinnamon: false
 snaps: []
 target_username: "brootware"
-target_group: "brootware"
-target_user_home: "/home/brootware"
+target_group: "{{ target_username }}"
+target_user_home: "/home/{{ target_username }}"
 idle_shutdown_enabled: false
 idle_shutdown_timeout: "5h"

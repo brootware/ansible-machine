@@ -4,25 +4,25 @@
     name: "{{ item.group }}"
     state: present
   loop:
-    - { group: "{{ target_group }}" }
+    - { group: "{{ target_group | default(target_username | default('brootware')) }}" }
     - { group: ansible }
 
 - name: users | brootware | create user
   tags: brootware,sudo,users
   ansible.builtin.user:
-    name: "{{ target_username }}"
-    group: "{{ target_group }}"
+    name: "{{ target_username | default('brootware') }}"
+    group: "{{ target_group | default(target_username | default('brootware')) }}"
     groups: adm,ansible,{{ sudo_group }}
     state: present
-    comment: "brootware "
+    comment: "{{ target_username | default('brootware') }}"
     password: "{{ user_passwd | password_hash('sha512') }}"
     shell: /bin/bash
 
-- name: users | brootware | brootware | add sudoers file
+- name: users | brootware | add sudoers file
   tags: brootware,settings,goodegg,sudo,system,users
   ansible.builtin.copy:
-    src: users/sudoers_brootware
-    dest: /etc/sudoers.d/brootware
+    content: "{{ target_username | default('brootware') }} ALL=(ALL) NOPASSWD: ALL\n"
+    dest: "/etc/sudoers.d/{{ target_username | default('brootware') }}"
     owner: root
     group: root
     mode: "0440"
@@ -32,18 +32,18 @@
   ansible.builtin.file:
     path: "{{ item.dir }}"
     state: directory
-    owner: "{{ target_username }}"
-    group: "{{ target_group }}"
+    owner: "{{ target_username | default('brootware') }}"
+    group: "{{ target_group | default(target_username | default('brootware')) }}"
     mode: "0700"
   loop:
-    - { dir: '{{ target_user_home }}/.ssh' }
+    - { dir: "{{ target_user_home | default('/home/' ~ (target_username | default('brootware'))) }}/.ssh" }
   become: true
-  become_user: "{{ target_username }}"
+  become_user: "{{ target_username | default('brootware') }}"
 
 - name: users | brootware | add public key
   tags: dotfiles,brootware,ssh,ssh-keys,users
   ansible.posix.authorized_key:
-    user: brootware
+    user: "{{ target_username | default('brootware') }}"
     key: "{{ item }}"
   loop:
     - "{{ lookup('file', 'users/brootware/ssh/brootware_id_ed25519.pub') }}"
