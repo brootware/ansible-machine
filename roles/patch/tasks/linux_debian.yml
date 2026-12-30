@@ -1,0 +1,45 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Get list of upgradable packages
+  ansible.builtin.command: apt list --upgradable
+  register: upgradable_packages
+  changed_when: false
+
+- name: Upgrade all installed packages
+  ansible.builtin.apt:
+    upgrade: dist
+    allow_unauthenticated: true
+
+- name: Auto remove unused packages
+  ansible.builtin.apt:
+    autoremove: true
+
+- name: Update Snap packages on Ubuntu (ignore if snap is absent)
+  ansible.builtin.command: snap refresh
+  when: ansible_facts['distribution'] == "Ubuntu"
+  changed_when: false
+  ignore_errors: true
+
+- name: Update Flatpak packages on Linux Mint (ignore if flatpak is absent)
+  ansible.builtin.command: flatpak update -y
+  when: ansible_facts['distribution'] == "Linux Mint"
+  changed_when: false
+  ignore_errors: true
+
+- name: Display updated packages
+  ansible.builtin.debug:
+    msg: "{{ upgradable_packages.stdout_lines }}"
+  when:
+    - upgradable_packages is defined
+
+- name: Check for presence of reboot status file
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_status_file
+
+- name: Set Debian reboot status fact
+  ansible.builtin.set_fact:
+    distro_reboot_required: "{{ reboot_status_file.stat.exists | default(false) }}"

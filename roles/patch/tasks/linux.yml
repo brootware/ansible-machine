@@ -3,49 +3,15 @@
   ansible.builtin.include_tasks:
     file: space.yml
 
-- name: Update apt cache
-  ansible.builtin.apt:
-    update_cache: true
+- name: Patch Debian-family packages
+  ansible.builtin.include_tasks:
+    file: linux_debian.yml
   when: ansible_facts['os_family'] == "Debian"
 
-- name: Get list of upgradable packages
-  ansible.builtin.command: apt list --upgradable
-  register: upgradable_packages
-  changed_when: false
-
-- name: Upgrade all installed packages
-  ansible.builtin.apt:
-    upgrade: dist
-    allow_unauthenticated: true
-  when: ansible_facts['os_family'] == "Debian"
-
-- name: Auto remove unused packages
-  ansible.builtin.apt:
-    autoremove: true
-  when: ansible_facts['os_family'] == "Debian"
-
-- name: Update Snap packages on Ubuntu (ignore if snap is absent)
-  ansible.builtin.command: snap refresh
-  when: ansible_facts['distribution'] == "Ubuntu"
-  changed_when: false
-  ignore_errors: true
-
-- name: Update Flatpak packages on Linux Mint (ignore if flatpak is absent)
-  ansible.builtin.command: flatpak update -y
-  when: ansible_facts['distribution'] == "Linux Mint"
-  changed_when: false
-  ignore_errors: true
-
-- name: Display updated packages
-  ansible.builtin.debug:
-    msg: "{{ upgradable_packages.stdout_lines }}"
-  when:
-    - upgradable_packages is defined
-
-- name: Check for presence of reboot status file
-  ansible.builtin.stat:
-    path: /var/run/reboot-required
-  register: reboot_status_file
+- name: Patch RedHat-family packages
+  ansible.builtin.include_tasks:
+    file: linux_redhat.yml
+  when: ansible_facts['os_family'] == "RedHat"
 
 - name: Check for LUKS encryption
   ansible.builtin.command: lsblk -o TYPE
@@ -55,9 +21,8 @@
 
 - name: Check if running kernel matches latest installed kernel
   ansible.builtin.shell: |
-    set -o pipefail
     running_kernel=$(uname -r)
-    latest_kernel=$(ls -t /boot/vmlinuz-* 2>/dev/null | head -n1 | sed 's|/boot/vmlinuz-||')
+    latest_kernel=$(find /boot -maxdepth 1 -name 'vmlinuz-*' ! -name '*rescue*' -printf '%T@ %f\n' 2>/dev/null | sort -rn | head -n1 | sed 's/^[^ ]* vmlinuz-//')
     if [ -n "$latest_kernel" ] && [ "$running_kernel" != "$latest_kernel" ]; then
       echo "reboot-needed"
     fi
@@ -72,7 +37,8 @@
     is_proxmox_host: "{{ (proxmox_host | default(false) | bool) or (inventory_hostname in (groups['proxmox_hosts'] | default([]))) }}"
     is_auto_rebootable_guest: >-
       {{
-        (ansible_facts['virtualization_role'] | default('') == 'guest')
+        (patch_auto_reboot | default(true) | bool)
+        and (ansible_facts['virtualization_role'] | default('') == 'guest')
         and (ansible_facts['virtualization_type'] | default('') != 'lxc')
         and (ansible_connection != 'local')
         and ('crypt' not in (lsblk_output.stdout | default('')))
@@ -82,7 +48,7 @@
       }}
     reboot_needed: >-
       {{
-        (reboot_status_file.stat.exists | default(false))
+        (distro_reboot_required | default(false) | bool)
         or ('reboot-needed' in (kernel_check.stdout | default('')))
       }}
 

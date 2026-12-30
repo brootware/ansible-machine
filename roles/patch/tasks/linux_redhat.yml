@@ -1,0 +1,38 @@
+---
+- name: Get list of upgradable packages (dnf)
+  ansible.builtin.command: dnf check-update --quiet
+  register: upgradable_packages
+  changed_when: false
+  failed_when: upgradable_packages.rc not in [0, 100]
+
+- name: Upgrade all installed packages (dnf)
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_cache: true
+
+- name: Auto remove unused packages (dnf)
+  ansible.builtin.dnf:
+    autoremove: true
+
+- name: Display updated packages
+  ansible.builtin.debug:
+    msg: "{{ upgradable_packages.stdout_lines }}"
+  when:
+    - upgradable_packages is defined
+    - upgradable_packages.stdout_lines | length > 0
+
+- name: Check if reboot is required (dnf needs-restarting)
+  ansible.builtin.command: dnf needs-restarting -r
+  register: dnf_needs_restarting
+  changed_when: false
+  failed_when: false
+
+- name: Set RedHat reboot status fact
+  ansible.builtin.set_fact:
+    distro_reboot_required: >-
+      {{
+        (dnf_needs_restarting.rc == 1)
+        and ('No such command' not in (dnf_needs_restarting.stderr | default('')))
+        and ('Unknown argument' not in (dnf_needs_restarting.stderr | default('')))
+      }}

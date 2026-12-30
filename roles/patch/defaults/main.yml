@@ -1,6 +1,7 @@
 ---
 # defaults file for roles/patch
 patch_max_disk_usage_pct: 95
+patch_auto_reboot: true
 
 patch_update_categories:
   - CriticalUpdates
