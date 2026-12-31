@@ -1,3 +1,11 @@
 user_passwd: password-hash-goes-here
 swappiness_value: 5
-ssh_users: "{{ [target_username | default('brootware'), 'goodegg'] | unique | join(' ') }}"
+ssh_users: >-
+  {{
+    (
+      [target_username | default('brootware')]
+      + ([automation_username | default('goodegg')] if (create_automation_user | default(true) | bool) else [])
+      + ([ansible_user] if ansible_user is defined else [])
+      + (extra_ssh_users | default([]))
+    ) | unique | join(' ')
+  }}

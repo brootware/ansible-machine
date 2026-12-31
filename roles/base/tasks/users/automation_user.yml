@@ -1,0 +1,35 @@
+- name: users | automation | create group
+  tags: automation_user,goodegg,groups,users
+  ansible.builtin.group:
+    name: "{{ automation_username | default('goodegg') }}"
+    state: present
+
+- name: users | automation | create user
+  tags: automation_user,goodegg,sudo,users
+  ansible.builtin.user:
+    name: "{{ automation_username | default('goodegg') }}"
+    group: "{{ automation_username | default('goodegg') }}"
+    groups: adm,ansible,{{ sudo_group }}
+    create_home: true
+    state: present
+    comment: "{{ automation_username | default('goodegg') }} (automation)"
+    password: "{{ (user_passwd | password_hash('sha512')) if (user_passwd is defined and user_passwd | length > 0 and user_passwd != 'password-hash-goes-here') else omit }}"
+    shell: /bin/bash
+
+- name: users | automation | add public key
+  tags: automation_user,goodegg,ssh,ssh-keys,users
+  ansible.posix.authorized_key:
+    user: "{{ automation_username | default('goodegg') }}"
+    key: "{{ item }}"
+  loop:
+    - "{{ lookup('file', 'users/brootware/ssh/brootware_id_ed25519.pub') }}"
+    - "{{ lookup('file', 'users/brootware/ssh/brootware_id_rsa.pub') }}"
+
+- name: users | automation | add sudoers file
+  tags: automation_user,goodegg,settings,sudo,system,users
+  ansible.builtin.copy:
+    content: "{{ automation_username | default('goodegg') }} ALL=(ALL) NOPASSWD: ALL\n"
+    dest: "/etc/sudoers.d/{{ automation_username | default('goodegg') }}"
+    owner: root
+    group: root
+    mode: "0440"

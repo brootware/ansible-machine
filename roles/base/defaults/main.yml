@@ -3,6 +3,9 @@
 target_username: "brootware"
 target_group: "{{ target_username }}"
 target_user_home: "/home/{{ target_username }}"
+create_automation_user: true
+automation_username: "goodegg"
+extra_ssh_users: []
 sudo_group: "sudo"
 swappiness_value: 5
 ansible_cron_hour: "*"

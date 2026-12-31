@@ -6,6 +6,9 @@ set -e
 # --- Configuration ---
 ANSIBLE_REPO="https://github.com/brootware/ansible-machine.git"
 REPO_DIR="/tmp/ansible-machine"
+MODE="full"
+TARGET_USER=""
+CREATE_AUTOMATION_USER="true"
 
 # --- Helper Functions ---
 
@@ -16,11 +19,13 @@ Usage: $(basename "$0") [options]
 Bootstrap script for ansible-machine configuration.
 
 Options:
-  -m, --mac         Run the setup for macOS only (tags: mac).
-  -d, --dotfiles    Run the setup for dotfiles only (tags: onlydotfiles).
-  -h, --help        Display this help message and exit.
+  -u, --user <name>       Target username to provision (default: brootware).
+  -m, --mac               Run the setup for macOS only (tags: mac).
+  -d, --dotfiles          Run the setup for dotfiles only (tags: onlydotfiles).
+      --no-automation-user Skip creating the dedicated automation user (goodegg).
+  -h, --help              Display this help message and exit.
 
-If no options are provided, the script performs a full setup for a new
+If no mode option is provided, the script performs a full setup for a new
 Debian/Ubuntu-based system.
 EOF
     exit 0
@@ -30,13 +35,6 @@ install_deps_debian() {
     echo ">>> Installing dependencies for Debian/Ubuntu..."
     sudo apt-get update
     sudo apt-get install -y zsh curl git pipx python3-passlib
-
-    # echo ">>> Installing Oh My Zsh non-interactively..."
-    # if [ ! -d "$HOME/.oh-my-zsh" ]; then
-    #     sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
-    # else
-    #     echo "Oh My Zsh is already installed. Skipping."
-    # fi
 
     echo ">>> Installing Ansible with pipx..."
     pipx install --include-deps ansible
@@ -60,7 +58,7 @@ verify_host_in_inventory() {
     else
         git clone "$ANSIBLE_REPO" "$REPO_DIR"
     fi
-    
+
     echo ">>> Verifying hostname exists in inventory..."
     if ! grep -q -E "^\s+($(hostname)|$(hostname -f)):" "$REPO_DIR/hosts.yml"; then
         echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" >&2
@@ -77,33 +75,42 @@ run_ansible_full() {
     verify_host_in_inventory
     install_galaxy_collections
 
-    # read -rp "Enter target username: " target_username
-    # read -rsp "Enter password for: (default: ${target_username}): " user_passwd
-    # read -rp "Enter target group name (default: ${target_username}): " target_group
-    # read -rp "Enter target user home directory (default: /home/${target_username}): " target_user_home
-    
-    # Use defaults for group and home if not provided
-    target_group=${target_group:-$target_username}
-    target_user_home=${target_user_home:-/home/$target_username}
+    if [ -z "$TARGET_USER" ]; then
+        read -rp "Enter target username [brootware]: " TARGET_USER
+    fi
+    TARGET_USER=${TARGET_USER:-brootware}
 
-    echo ">>> Running ansible-pull..."
+    read -rsp "Enter password for ${TARGET_USER} (leave blank to skip password change): " user_passwd
+    echo ""
+
+    local extra_args=(
+        -e "target_username=${TARGET_USER}"
+        -e "create_automation_user=${CREATE_AUTOMATION_USER}"
+    )
+    if [ -n "$user_passwd" ]; then
+        extra_args+=(-e "user_passwd=${user_passwd}")
+    fi
+
+    echo ">>> Running ansible-pull for user '${TARGET_USER}'..."
     # The -U flag handles both cloning for the first time and updating on subsequent runs.
-    ansible-pull -U "$ANSIBLE_REPO" --purge -K -e "user_passwd=$(read -sp 'Enter password for brootware user: ' p && echo "$p")"
-
-    # ansible-pull -U "$ANSIBLE_REPO" --purge -K \
-    #     -e "target_username=${target_username}" \
-    #     -e "user_passwd=${user_passwd}" \
-    #     -e "target_group=${target_group}" \
-    #     -e "target_user_home=${target_user_home}"
-
+    ansible-pull -U "$ANSIBLE_REPO" --purge -K "${extra_args[@]}"
 }
 
 run_ansible_mac() {
     echo ">>> Running Ansible for macOS setup..."
     install_galaxy_collections
     verify_host_in_inventory
+
+    local extra_args=()
+    if [ -n "$TARGET_USER" ]; then
+        extra_args+=(
+            -e "target_username=${TARGET_USER}"
+            -e "target_user_home=/Users/${TARGET_USER}"
+        )
+    fi
+
     # The -K flag will prompt for the sudo password.
-    ansible-pull -U "$ANSIBLE_REPO" -K --tags "mac" -vv
+    ansible-pull -U "$ANSIBLE_REPO" -K --tags "mac" -vv "${extra_args[@]}"
 }
 
 run_ansible_dotfiles() {
@@ -114,46 +121,70 @@ run_ansible_dotfiles() {
     echo ">>> Setting root password (required for 'su' method BECOME password prompt)..."
     echo "Please enter a new password for the root user."
     sudo passwd root
-    read -rp "Enter target username: " target_username
-    read -rp "Enter target group name (default: ${target_username}): " target_group
-    read -rp "Enter target user home directory (default: /home/${target_username}): " target_user_home
+
+    if [ -z "$TARGET_USER" ]; then
+        read -rp "Enter target username [brootware]: " TARGET_USER
+    fi
+    TARGET_USER=${TARGET_USER:-brootware}
+
+    read -rp "Enter target group name [${TARGET_USER}]: " target_group
+    read -rp "Enter target user home directory [/home/${TARGET_USER}]: " target_user_home
 
     # Use defaults for group and home if not provided
-    target_group=${target_group:-$target_username}
-    target_user_home=${target_user_home:-/home/$target_username}
+    target_group=${target_group:-$TARGET_USER}
+    target_user_home=${target_user_home:-/home/$TARGET_USER}
 
     ansible-pull -U "$ANSIBLE_REPO" -K --tags "onlydotfiles" \
-        -e "target_username=${target_username}" \
+        -e "target_username=${TARGET_USER}" \
         -e "target_group=${target_group}" \
         -e "target_user_home=${target_user_home}"
 }
 
 # --- Main Logic ---
 
-if [ "$#" -gt 0 ]; then
-    while [ "$#" -gt 0 ]; do
-        case "$1" in
-            -m|--mac)
-                run_ansible_mac
-                shift
-                ;;
-            -d|--dotfiles)
-                run_ansible_dotfiles
-                shift
-                ;;
-            -h|--help)
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -u|--user)
+            if [ -z "${2:-}" ]; then
+                echo "Error: '$1' requires a username argument." >&2
                 usage
-                ;;
-            *)
-                echo "Error: Invalid option '$1'"
-                usage
-                ;;
-        esac
-    done
-else
-    # Default action: full setup for Debian/Ubuntu
-    install_deps_debian
-    run_ansible_full
-fi
+            fi
+            TARGET_USER="$2"
+            shift 2
+            ;;
+        -m|--mac)
+            MODE="mac"
+            shift
+            ;;
+        -d|--dotfiles)
+            MODE="dotfiles"
+            shift
+            ;;
+        --no-automation-user)
+            CREATE_AUTOMATION_USER="false"
+            shift
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            echo "Error: Invalid option '$1'" >&2
+            usage
+            ;;
+    esac
+done
+
+case "$MODE" in
+    mac)
+        run_ansible_mac
+        ;;
+    dotfiles)
+        run_ansible_dotfiles
+        ;;
+    full)
+        install_deps_debian
+        run_ansible_full
+        ;;
+esac
 
 echo "✅ Bootstrap complete!"

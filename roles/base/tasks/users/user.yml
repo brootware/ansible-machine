@@ -1,4 +1,4 @@
-- name: users | brootware | create group
+- name: users | target | create group
   tags: groups,brootware,users
   ansible.builtin.group:
     name: "{{ item.group }}"
@@ -7,19 +7,21 @@
     - { group: "{{ target_group | default(target_username | default('brootware')) }}" }
     - { group: ansible }
 
-- name: users | brootware | create user
+- name: users | target | create user
   tags: brootware,sudo,users
   ansible.builtin.user:
     name: "{{ target_username | default('brootware') }}"
     group: "{{ target_group | default(target_username | default('brootware')) }}"
     groups: adm,ansible,{{ sudo_group }}
+    home: "{{ target_user_home | default('/home/' ~ (target_username | default('brootware'))) }}"
+    create_home: true
     state: present
     comment: "{{ target_username | default('brootware') }}"
-    password: "{{ user_passwd | password_hash('sha512') }}"
+    password: "{{ (user_passwd | password_hash('sha512')) if (user_passwd is defined and user_passwd | length > 0 and user_passwd != 'password-hash-goes-here') else omit }}"
     shell: /bin/bash
 
-- name: users | brootware | add sudoers file
-  tags: brootware,settings,goodegg,sudo,system,users
+- name: users | target | add sudoers file
+  tags: brootware,settings,sudo,system,users
   ansible.builtin.copy:
     content: "{{ target_username | default('brootware') }} ALL=(ALL) NOPASSWD: ALL\n"
     dest: "/etc/sudoers.d/{{ target_username | default('brootware') }}"
@@ -27,7 +29,7 @@
     group: root
     mode: "0440"
 
-- name: users | brootware | create .ssh directory
+- name: users | target | create .ssh directory
   tags: dotfiles,brootware,ssh,users
   ansible.builtin.file:
     path: "{{ item.dir }}"
@@ -40,7 +42,7 @@
   become: true
   become_user: "{{ target_username | default('brootware') }}"
 
-- name: users | brootware | add public key
+- name: users | target | add public key
   tags: dotfiles,brootware,ssh,ssh-keys,users
   ansible.posix.authorized_key:
     user: "{{ target_username | default('brootware') }}"

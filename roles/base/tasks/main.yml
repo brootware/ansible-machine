@@ -4,9 +4,12 @@
 
 - block:
   # Make sure users exist on the system
-  - ansible.builtin.import_tasks: users/brootware.yml
+  - ansible.builtin.import_tasks: users/user.yml
   - ansible.builtin.import_tasks: users/root.yml
-  - ansible.builtin.import_tasks: users/goodegg.yml
+  - ansible.builtin.import_tasks: users/automation_user.yml
+    when:
+      - create_automation_user | default(true) | bool
+      - (automation_username | default('goodegg')) != (target_username | default('brootware'))
 
   # Set up the ansible environment
   - ansible.builtin.import_tasks: software/ansible_setup.yml
