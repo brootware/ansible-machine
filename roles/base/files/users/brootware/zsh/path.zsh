@@ -1,1 +1,1 @@
-path+=/home/brootware/.local/bin
+path+=("$HOME/.local/bin")

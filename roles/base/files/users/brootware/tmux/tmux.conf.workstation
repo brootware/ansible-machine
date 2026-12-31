@@ -101,8 +101,8 @@ set -g visual-activity off
 # Plugins
 set -g @continuum-restore 'on'
 set -g @continuum-boot 'on'
-run-shell /home/brootware/.tmux/plugins/continuum/continuum.tmux
-run-shell /home/brootware/.tmux/plugins/resurrect/resurrect.tmux
+run-shell "$HOME/.tmux/plugins/continuum/continuum.tmux"
+run-shell "$HOME/.tmux/plugins/resurrect/resurrect.tmux"
 
 
 # Theme
